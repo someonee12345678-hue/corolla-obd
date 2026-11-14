@@ -1,0 +1,67 @@
+# Daily progress email for the Corolla OBD Reader. Plain software, no AI, no saved keys.
+# Owner request 2026-11-14 08:28 America/Vancouver: "email once a day telling me how much
+# longer it should take. Only contact me if you have a problem."
+# Each morning it counts finished batches (their test class is on main), works out an
+# estimate, and comments on the "Daily progress" issue, mentioning the owner so GitHub
+# emails him. If nothing was merged in the last 24 h while batches are left, the comment
+# starts with PROBLEM. It never changes code.
+name: Daily progress
+
+on:
+  schedule:
+    - cron: "51 15 * * *"   # 08:51 in Vancouver (UTC-7)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  progress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post today's progress
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          python3 -I - <<'PY'
+          import datetime as dt, json, os, re, subprocess
+          def gh(*a):
+              return subprocess.run(["gh", "api", *a], check=True, capture_output=True, text=True).stdout
+          repo, owner = os.environ["REPO"], os.environ["OWNER"]
+          queue = open("plan/QUEUE.md", encoding="utf-8").read()
+          batches = re.findall(r"^## Batch (CO-\d+):.*?^Test class: `(\w+)`", queue, re.M | re.S)
+          tdir = "app/src/test/java/com/drunkenfeud/corollaobd"
+          have = set(os.listdir(tdir)) if os.path.isdir(tdir) else set()
+          done = [b for b, cls in batches if cls + ".java" in have]
+          left = [b for b, cls in batches if cls + ".java" not in have]
+          now = dt.datetime.now(dt.timezone.utc)
+          since = (now - dt.timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
+          merged = [p for p in json.loads(gh(f"repos/{repo}/pulls?state=closed&per_page=50"))
+                    if p.get("merged_at") and p["merged_at"] >= since]
+          today = (now - dt.timedelta(hours=7)).date()
+          if left:
+              days = -(-len(left) // 3)  # about 3 batches a day
+              est = f"{len(left)} batch(es) left ({', '.join(left)}). Estimate: {today + dt.timedelta(days=days)}, then your read-only car test."
+          else:
+              est = "All batches done. Next: install CorollaOBD_Latest.apk from the 'latest' release and do the read-only car test (don't tap Clear codes)."
+          problem = bool(left) and not merged
+          lines = [("PROBLEM: nothing was merged in the last 24 hours. The builders (ChatGPT, Muse, Gemini) may be stalled. " if problem else "") +
+                   f"@{owner} Corolla OBD Reader, {today}:",
+                   f"- Done: {len(done)} of {len(batches)} batches. Merged in the last 24 h: {len(merged)}.",
+                   f"- {est}",
+                   f"- App download: https://github.com/{repo}/releases/download/latest/CorollaOBD_Latest.apk"]
+          body = "\n".join(lines)
+          issues = json.loads(gh(f"repos/{repo}/issues?state=open&per_page=100"))
+          num = next((i["number"] for i in issues if i["title"] == "Daily progress" and "pull_request" not in i), None)
+          if num is None:
+              num = json.loads(gh("-X", "POST", f"repos/{repo}/issues", "-f", "title=Daily progress",
+                                  "-f", "body=One comment a day with progress and the estimate. Close to stop the emails."))["number"]
+          gh("-X", "POST", f"repos/{repo}/issues/{num}/comments", "-f", f"body={body}")
+          print(body)
+          PY
