@@ -1,0 +1,7 @@
+PHONE-FRIENDLY BUILD HANDOFF
+
+The folder CorollaOBDReader is Android application source, not an installable app yet.
+
+Muse: use Android Studio with JDK 17 and Android SDK 35, open the project folder, build app > assembleDebug, and return app/build/outputs/apk/debug/app-debug.apk plus a PASS/FAIL/UNVERIFIED receipt. Review MUSE_REVIEW_PROMPT.txt first. Do not test code clearing on the owner's car.
+
+Owner: no Android Studio/SDK/Gradle/ADB was available in the current build workspace, so there is no APK to tap-install yet. The Android package must be built and checked by Muse or another Android build environment before installation.

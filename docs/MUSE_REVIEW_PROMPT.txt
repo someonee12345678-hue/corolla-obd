@@ -1,0 +1,41 @@
+MUSE REVIEW / BUILD TASK — COROLLA OBD READER ALPHA
+
+Owner authorization: inspect, build, and test this standalone project. Do not patch Car Scanner or unlock its paid features. Do not send messages or write outside the Drive project folder without separate authorization.
+
+Project: CorollaOBDReader Android source v0.1.4-alpha
+Target: Android 17 phone; 1997 Toyota Corolla; Vgate iCar Pro BT 3.0 (Android/Windows)
+Current status: GRAY / UNVERIFIED. Source corrections from Claude review are applied locally; v0.1.4-alpha has not been compiled or run. Vehicle market is unknown. Vgate's published protocol list includes SAE J1850 VPW and ISO 9141-2, but vehicle communication has not been confirmed.
+
+Review requests:
+1. Build the debug APK with JDK 17, Android Gradle Plugin 8.7.3, and SDK 35. Report the exact command/tool versions and attach the resulting APK to the same Drive project folder if successful.
+2. Review Java/Android correctness, Bluetooth Classic pairing/permissions, thread use, adapter response parsing, protocol autodetection, DTC parsing and DtcLibrary lookup, readiness interpretation, and file export. List each defect with file and line.
+3. Test UI and parser behavior with simulated ELM responses or a test adapter. Do not clear codes, reset monitors, issue actuator/bidirectional commands, or change ECU settings on the real Corolla.
+4. Verify the main menu opens separate Dashboard, Live Data & Graph, Trouble Codes, Emission Tests (including Mode 05/06 read-only requests), ECU Identifiers, Data Recording & Reports, Acceleration & Statistics, All Sensors, Toyota Module Scan, and Connection Help screens. Confirm each button returns to the menu and that read-only actions update the visible screen. Clearly mark explanatory placeholders as NOT IMPLEMENTED.
+5. If a real-car connection is attempted, use read-only commands only. Record adapter identity, car market if discoverable, ignition/engine state, detected protocol, exact raw responses, and whether each read worked. Never mark unsupported data as a vehicle fault.
+6. Return a receipt with PASS / FAIL / UNVERIFIED per requirement, evidence, changes made, files changed, open issues, and the next action. Preserve this source copy; do not publish it or merge it elsewhere.
+
+Requested smoke checks:
+- Main menu/submenu navigation and screen-specific result display.
+- Android 12+ Bluetooth CONNECT permission path; denial path; paired-device list maps to the correct device.
+- Secure then insecure RFCOMM connection behavior; disconnect/reconnect; app lifecycle closure.
+- ELM initialization commands; auto protocol then fallback candidates; no false “connected and healthy” claim when Mode 01 does not answer.
+- Parse sample values: 010C 1AF8 -> 1726 rpm; 010D 28 -> 40 km/h; 0105 7B -> 83 C; DTC 43 01 33 -> P0133.
+- Missing/NO DATA replies remain “not reported”; stored/pending/permanent codes stay separated; Mode 05/06 NO DATA is not mislabeled as failure; Toyota menu makes unsupported modules unmistakable.
+- Trend stops safely; report file picker writes the full report; clear-code warning cancels without sending 04.
+- Confirm no INTERNET permission and no network dependency.
+- Verify manual code lookup trims spaces, accepts lowercase, and rejects malformed input with “That does not look like a trouble code. Codes look like P0133.” Common codes show plain-language meaning and cautions; unknown codes say not covered; automatic scan output includes explanations. Confirm P1300 and P0505 show their Toyota source scope and exact third-party-copy wording, not official Toyota-hosted attribution.
+- Confirm Toyota Module Scan is explicitly informational and never sends unverified Toyota-specific, active-test, service-reset, or programming commands.
+- Confirm Mode 05 (05) and Mode 06 (06) are read-only and raw output is labeled unverified where support is absent.
+
+Do not test Mode 04 on the user's real car. The following local source corrections were applied after Claude review; verify them and report results without treating them as already tested. Preserve this review brief.
+
+V0.1.4 REQUIRED SIMULATED CHECKS
+- Live PID parser: response 41 0C 1A F8 for request 010C must display 1726 rpm; response 41 0D 28 for 010D must display 40 km/h; response 41 05 7B for 0105 must display 83 C.
+- DTC parsing: response 43 01 33 must yield P0133. Also simulate 4-code and 7-code responses, including CR-separated ELM lines, and verify every code is retained once.
+- Full-report guard: a partial read invalidates prior saved-report eligibility; disconnect invalidates it; a report counts only after a complete readAllForReport() and successful file save. Confirm clear remains blocked in all other cases. Do not send Mode 04 on the real car. On a simulator, test a clear reply containing 44 and one without; confirmation must appear only for 44.
+- Check malformed code input and whitespace/case normalization.
+- Connection Help must instruct checking the under-hood emissions-control label for “OBD II,” state that market/year eligibility is unconfirmed, and tell the user to pause if unclear.
+- Toyota module screen must state exactly: “This app does NOT scan ABS, airbag (SRS), transmission or body modules, and has NO Toyota dealer functions.”
+- Verify source wording: Toyota lead “Reference (third-party copy, not a Toyota website — verify for your exact car).”; generic “Reference: general SAE code meaning (no vehicle-specific source).”
+
+The review report marked Claude findings as corrected in source, but build and all simulated checks remain UNVERIFIED until you perform them.

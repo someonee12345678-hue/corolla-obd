@@ -1,0 +1,40 @@
+COROLLA OBD READER — PLAIN-LANGUAGE GUIDE
+Version 0.1.4-alpha source
+
+WHAT THIS IS
+A separate phone app project for reading standard engine/emissions data through the Vgate iCar Pro BT 3.0. It is not a patch to Car Scanner. It is designed to work offline and does not need an account or subscription. This package is source code, not an installable APK.
+
+WHAT THE MENUS LOOK LIKE
+The app now has separate screens for Dashboard, Live Data & Graph, Trouble Codes, Emission Tests, ECU Identifiers, Data Recording & Reports, Acceleration & Statistics, All Sensors, Toyota Module Scan, and Connection Help. These are navigation screens, not a claim that every reference-app feature works. Acceleration/statistics and several manufacturer-specific menus currently explain the limitation instead of returning data.
+
+WHAT THE FIRST VERSION IS DESIGNED TO SHOW
+• Live engine readings: engine speed (RPM), vehicle speed, coolant temperature, intake-air temperature, throttle position, estimated engine load, airflow, short-term fuel trim, and adapter voltage when available.
+• A short rolling chart for RPM and speed. It shows whether readings are changing; it is not a pass/fail chart.
+• Three code groups: stored codes, pending codes, and permanent codes. This helps distinguish a confirmed stored warning from one the car is still checking.
+• Offline code lookup: enter a code for a plain-language meaning, possible areas to investigate, and a cautious next step. Codes returned by the car also display descriptions. Unknown codes are identified as not covered.
+• Toyota documentation notes: selected entries include a cautious reference lead and year/engine scope. These are third-party-hosted copies, not Toyota websites; applicability has not been confirmed for this car.
+• Freeze-frame request: a small snapshot the car may save when it first detects a fault. Older cars may not provide one.
+• Readiness request: tells which emissions self-checks the car reports as complete. A “not ready” result can follow a battery disconnect or code clear.
+• Mode 05 and Mode 06 test requests: ask the ECU for oxygen-sensor and onboard monitor self-test records. This alpha shows raw returned data because older ECUs may not support the services and test identifiers need vehicle-specific interpretation.
+• ECU identifiers: also requests a calibration verification number when supplied by the ECU.
+• Vehicle information request: asks for VIN and calibration information. A 1997 car may not return these through the standard service.
+• A plain-text report that can be saved to a folder or shared with a mechanic.
+• A guarded code-clear function. It is blocked until a full report has been saved, and it asks again before sending the clear command. Clearing codes can erase useful evidence and reset emissions checks; it does not repair the cause.
+
+HOW TO READ RESULTS
+A code names a system or condition the computer noticed. It does not prove a specific part is bad. “No codes returned” does not prove that the car is healthy. “Not reported” means the car or adapter did not provide that item; it is not itself a fault. Use the report as a starting point for a mechanic, not as a repair instruction.
+
+FEATURE COMPARISON — WHAT IS AND IS NOT INCLUDED
+BlueDriver describes enhanced engine, ABS/brakes, transmission, airbag, TPMS, 4WD/AWD and other-system codes; live data; freeze frame; Mode 6; readiness/smog checks; repair reports/videos; and some service functions. OBD Fusion describes trouble codes, live data, customizable gauges, CSV logging and graph playback, readiness, oxygen-sensor and Mode 06 tests, vehicle identifiers, trips/maps, and Toyota enhanced diagnostics as an add-on. This app is an independent project and does not copy either vendor’s proprietary content.
+
+Implemented in this source: standard engine/emissions codes, offline descriptions for a starter set of common codes, freeze-frame request, readiness, common live readings, RPM/speed trend, report export, and requests for Mode 05/Mode 06 plus VIN/calibration identifiers. Toyota reference leads are included for P1300 (a third-party-hosted manual copy indexed for a 1997 Corolla DX 1.8L) and P0505 (a third-party reference page for a 1997 Corolla CE 1.6L). Neither source has been confirmed for this car. This is not the complete dealer code library; exact applicability remains to be verified. Mode 05/06 output and older-car identifier support remain unverified on this Corolla.
+
+BEFORE CONNECTING
+Inspect the under-hood emissions-control label for the words “OBD II.” The model year and original sales market are unknown, so eligibility for this standard reader has not been confirmed. If the label is missing or unclear, pause and verify compatibility before trying the adapter. No claim is made here about a Canadian model-year rule or diagnostic connector location.
+
+Not implemented: a complete Toyota DTC database, automated Toyota code diagnosis, enhanced Toyota module codes/PIDs, repair reports or repair-fix database, repair videos, customizable/selectable gauges, CSV logging or playback, trip archive/maps, acceleration testing/statistics, TPMS reset, oil/service resets, battery registration, active tests, or ECU programming. The Toyota Module Scan screen names Engine, ABS/brakes, SRS/airbags, transmission, body/immobilizer/keys and marks each non-engine module as not scanned. It is an honest capability menu, not dealer diagnostics.
+
+Toyota Techstream is the factory/dealer route for broader Toyota module diagnostics and utilities, using compatible Toyota software and interface hardware. The Vgate iCar Pro plus this app has not been confirmed for those functions. The 1997 Corolla's original sales market and protocol are still unknown. Assembly country does not determine which regional diagnostic specification applies. Do not use this alpha for airbag, brake, or repair decisions.
+
+STATUS
+The Android source has not been compiled or run. No APK is included yet. The actual Corolla's original sale market and ECU protocol are unknown. The iCar Pro documentation lists several standard protocols including J1850 VPW and ISO 9141-2, but connection to this specific Corolla has not been verified. Muse's review brief requests a build and safe read-only checks. Do not install/use until the APK is built and reviewed.

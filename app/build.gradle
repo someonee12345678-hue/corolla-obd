@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.drunkenfeud.corollaobd'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.drunkenfeud.corollaobd'
+        minSdk 26
+        targetSdk 35
+        versionCode 5
+        versionName '0.1.4-alpha'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
