@@ -54,12 +54,9 @@ public final class MainActivity extends Activity {
     private volatile boolean trendRunning = false;
     private String protocol = "not connected";
     private String lastReport = "No scan has been saved yet.";
-    private boolean reportSaved = false;
-    private boolean lastReportIsFull = false;
+    private final ClearGuard guard = new ClearGuard();
     private String reportBeingSaved = "";
-    private boolean pendingReportIsFull = false;
-    private int reportGeneration = 0;
-    private int pendingReportGeneration = -1;
+    private int pendingTicket = -1;
     private final List<String> reportSections = new ArrayList<>();
 
     @Override public void onCreate(Bundle b) {
@@ -177,7 +174,7 @@ public final class MainActivity extends Activity {
     private void runObd(ObdTask task){
         if(socket==null||!socket.isConnected()){setState("Connect the paired adapter first.");return;}
         setState("Reading vehicle data… keep the car safely parked.");
-        reportSaved=false;lastReportIsFull=false;reportGeneration++;
+        guard.onRead();
         worker.execute(()->{try{String report=task.run();lastReport=report;runOnUiThread(()->{if(report.startsWith("LIVE ENGINE READINGS")&&dashboard!=null)dashboard.setText(report);else if(results!=null)results.setText(report);setState("Read complete. Save a new full report before clearing any codes.");});}catch(Exception e){runOnUiThread(()->setState("Read failed: "+e.getMessage()));}});
     }
     private interface ObdTask {String run() throws Exception;}
@@ -246,13 +243,13 @@ public final class MainActivity extends Activity {
             if(lastReport.equals("No scan has been saved yet.")){setState("Connect and scan before saving a vehicle report.");return;}
             openReportSave(lastReport); return;
         }
-        setState("Preparing full report…");reportSaved=false;lastReportIsFull=false;reportGeneration++;worker.execute(()->{try{lastReport=readAllForReport();lastReportIsFull=true;runOnUiThread(()->{results.setText(lastReport);openReportSave(lastReport);});}catch(Exception e){lastReportIsFull=false;runOnUiThread(()->setState("Report could not be read: "+e.getMessage()));}});
+        setState("Preparing full report…");guard.onRead();worker.execute(()->{try{lastReport=readAllForReport();guard.onFullReportRead();runOnUiThread(()->{results.setText(lastReport);openReportSave(lastReport);});}catch(Exception e){guard.onReadFailed();runOnUiThread(()->setState("Report could not be read: "+e.getMessage()));}});
     }
-    private void openReportSave(String report){reportBeingSaved=report;pendingReportIsFull=lastReportIsFull;pendingReportGeneration=reportGeneration;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/plain");i.putExtra(Intent.EXTRA_TITLE,"Corolla_OBD_Report_"+System.currentTimeMillis()+".txt");startActivityForResult(i,901);}
-    @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req==901&&res==RESULT_OK&&data!=null&&data.getData()!=null){try(OutputStream os=getContentResolver().openOutputStream(data.getData())){os.write(reportBeingSaved.getBytes(StandardCharsets.UTF_8));reportSaved=pendingReportIsFull&&pendingReportGeneration==reportGeneration&&socket!=null&&socket.isConnected();setState(reportSaved?"Full scan report saved. A new read or disconnect will require another full report.":"Report saved; it was not a current complete scan, so code clearing remains blocked.");}catch(Exception e){reportSaved=false;setState("Could not save report: "+e.getMessage());}}}
-    private void confirmClear(){if(!reportSaved||!lastReportIsFull||socket==null||!socket.isConnected()){setState("Read and save a full report while connected before clearing codes. Any new read or disconnect invalidates that report.");return;}new AlertDialog.Builder(this).setTitle("Clear diagnostic codes?").setMessage("This sends a command that may erase stored codes and freeze-frame evidence and reset inspection readiness. Save a scan report first. Continue only if you understand this effect.").setNegativeButton("Cancel",(d,w)->{}).setPositiveButton("Clear codes",(d,w)->worker.execute(()->{try{String r=command("04");reportSaved=false;lastReportIsFull=false;reportGeneration++;String outcome=afterService(hexOnly(r),0x44,null).isEmpty()?"The car did not confirm the clear.":"The car confirmed that it accepted the clear command.";String body="CLEAR-CODE COMMAND REPLY\n"+r+"\n"+outcome+"\n";String result=explain("Code clearing can hide the evidence needed to diagnose the cause. It does not fix the car.",body);runOnUiThread(()->{if(results!=null)results.setText(result);setState(outcome);});}catch(Exception e){reportSaved=false;lastReportIsFull=false;reportGeneration++;runOnUiThread(()->setState("Clear command failed: "+e.getMessage()));}})).show();}
+    private void openReportSave(String report){reportBeingSaved=report;pendingTicket=guard.ticket(report);Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/plain");i.putExtra(Intent.EXTRA_TITLE,"Corolla_OBD_Report_"+System.currentTimeMillis()+".txt");startActivityForResult(i,901);}
+    @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req==901&&res==RESULT_OK&&data!=null&&data.getData()!=null){try(OutputStream os=getContentResolver().openOutputStream(data.getData())){os.write(reportBeingSaved.getBytes(StandardCharsets.UTF_8));boolean unlocked=guard.onReportSaved(pendingTicket,socket!=null&&socket.isConnected());setState(unlocked?"Full scan report saved. A new read or disconnect will require another full report.":"Report saved; it was not a current complete scan, so code clearing remains blocked.");}catch(Exception e){guard.onSaveFailed();setState("Could not save report: "+e.getMessage());}}}
+    private void confirmClear(){if(!guard.canClear(socket!=null&&socket.isConnected())){setState("Read and save a full report while connected before clearing codes. Any new read or disconnect invalidates that report.");return;}new AlertDialog.Builder(this).setTitle("Clear diagnostic codes?").setMessage("This sends a command that may erase stored codes and freeze-frame evidence and reset inspection readiness. Save a scan report first. Continue only if you understand this effect.").setNegativeButton("Cancel",(d,w)->{}).setPositiveButton("Clear codes",(d,w)->worker.execute(()->{try{String r=command("04");guard.onRead();String outcome=!ClearGuard.clearConfirmed(r)?"The car did not confirm the clear.":"The car confirmed that it accepted the clear command.";String body="CLEAR-CODE COMMAND REPLY\n"+r+"\n"+outcome+"\n";String result=explain("Code clearing can hide the evidence needed to diagnose the cause. It does not fix the car.",body);runOnUiThread(()->{if(results!=null)results.setText(result);setState(outcome);});}catch(Exception e){guard.onRead();runOnUiThread(()->setState("Clear command failed: "+e.getMessage()));}})).show();}
     private void disconnect(){worker.execute(()->{disconnectQuiet();runOnUiThread(()->{connectButton.setText("Connect");connectButton.setEnabled(true);setState("Disconnected.");});});}
-    private void disconnectQuiet(){try{if(socket!=null)socket.close();}catch(Exception ignored){}socket=null;in=null;out=null;reportSaved=false;lastReportIsFull=false;reportGeneration++;}
+    private void disconnectQuiet(){try{if(socket!=null)socket.close();}catch(Exception ignored){}socket=null;in=null;out=null;guard.onRead();}
     private void setState(String s){if(state!=null)state.setText(s);}
     private String explain(String note,String body){return body+"\nWhat this means: "+note+"\n";}
     private String trim(String s){return s.length()>90?s.substring(0,90)+"…":s;}
