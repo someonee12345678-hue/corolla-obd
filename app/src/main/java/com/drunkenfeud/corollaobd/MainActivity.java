@@ -198,13 +198,12 @@ public final class MainActivity extends Activity {
     }
     private void addPid(StringBuilder b,String name,String cmd,ValueDecoder d,String unit) throws Exception {String raw=command(cmd);String hex=hexOnly(raw);String data=afterService(hex,0x41,cmd.substring(2));if(data.length()>=2){try{b.append(name).append(": ").append(d.read(data)).append(" ").append(unit).append("\n");}catch(Exception e){b.append(name).append(": raw ").append(raw).append("\n");}}else b.append(name).append(": not reported by this vehicle\n");}
     private interface ValueDecoder{double read(String h);}
-    private double byteVal(String h,int i){return Integer.parseInt(h.substring(i*2,i*2+2),16);}
-    private double rpm(String h){return (byteVal(h,0)*256+byteVal(h,1))/4.0;}
-    private double speed(String h){return byteVal(h,0);}
-    private double temp(String h){return byteVal(h,0)-40;}
-    private double percent(String h){return byteVal(h,0)*100.0/255.0;}
-    private double maf(String h){return (byteVal(h,0)*256+byteVal(h,1))/100.0;}
-    private double trimFuel(String h){return (byteVal(h,0)-128)*100.0/128.0;}
+    private double rpm(String h){return ObdParser.rpm(h);}
+    private double speed(String h){return ObdParser.speed(h);}
+    private double temp(String h){return ObdParser.temp(h);}
+    private double percent(String h){return ObdParser.percent(h);}
+    private double maf(String h){return ObdParser.maf(h);}
+    private double trimFuel(String h){return ObdParser.trimFuel(h);}
     private String readCodes() throws Exception {
         StringBuilder b=new StringBuilder("TROUBLE CODES\n");
         appendCodes(b,"Stored codes","03","43");appendCodes(b,"Pending codes","07","47");appendCodes(b,"Permanent codes","0A","4A");
@@ -214,17 +213,7 @@ public final class MainActivity extends Activity {
         String raw=command(mode);List<String> codes=decodeDtcResponse(raw,Integer.parseInt(response,16));
         b.append(label).append(": "); if(codes.isEmpty())b.append(raw.toUpperCase(Locale.US).contains("NO DATA")?"not supported / no reply":"none reported");else {b.append(String.join(", ",codes)).append("\n");for(String code:codes)b.append(DtcLibrary.explain(code)).append("\n");return;}b.append("\n");
     }
-    private List<String> decodeDtc(String h){List<String> out=new ArrayList<>();if(h.length()%4!=0)return out;String[] prefix={"P","C","B","U"};for(int i=0;i+4<=h.length();i+=4){int x=Integer.parseInt(h.substring(i,i+2),16),y=Integer.parseInt(h.substring(i+2,i+4),16);if(x==0&&y==0)continue;int sys=(x>>6)&3;int digit=(x>>4)&3;out.add(prefix[sys]+digit+String.format(Locale.US,"%02X",((x&15)<<8)|y));}return out;}
-    private List<String> decodeDtcResponse(String raw,int responseService){
-        String service=String.format(Locale.US,"%02X",responseService);StringBuilder payload=new StringBuilder();boolean responseStarted=false;
-        for(String line:raw.toUpperCase(Locale.US).split("\\n")){
-            String h=line.replaceAll("[^0-9A-F]","");if(h.isEmpty())continue;
-            if(h.startsWith(service)){responseStarted=true;payload.append(h.substring(2));}
-            else if(responseStarted && line.trim().matches("(?i)[0-9a-f ]+")) payload.append(h);
-        }
-        String data=payload.toString();if(data.length()%4!=0)data=data.substring(0,data.length()-(data.length()%4));
-        return new ArrayList<>(new java.util.LinkedHashSet<>(decodeDtc(data)));
-    }
+    private List<String> decodeDtcResponse(String raw,int responseService){return ObdParser.decodeDtcResponse(raw,responseService);}
     private String readFreezeFrame() throws Exception {
         String raw=command("0202");String h=hexOnly(raw);String data=afterService(h,0x42,"02");
         StringBuilder b=new StringBuilder("FREEZE-FRAME SNAPSHOT\n");if(data.isEmpty())b.append("The vehicle did not return a freeze-frame record.\n");else b.append("Raw vehicle reply: ").append(raw).append("\n");
@@ -267,8 +256,8 @@ public final class MainActivity extends Activity {
     private void setState(String s){if(state!=null)state.setText(s);}
     private String explain(String note,String body){return body+"\nWhat this means: "+note+"\n";}
     private String trim(String s){return s.length()>90?s.substring(0,90)+"…":s;}
-    private String hexOnly(String s){return s.toUpperCase(Locale.US).replaceAll("[^0-9A-F]","");}
-    private String afterService(String h,int service,String pid){String prefix=String.format(Locale.US,"%02X",service)+(pid==null?"":pid);int i=h.indexOf(prefix);return i<0?"":h.substring(i+prefix.length());}
+    private String hexOnly(String s){return ObdParser.hexOnly(s);}
+    private String afterService(String h,int service,String pid){return ObdParser.afterService(h,service,pid);}
     @Override protected void onDestroy(){super.onDestroy();trendRunning=false;disconnectQuiet();worker.shutdownNow();}
 
     /** Lightweight offline sparkline; values are normalized independently for legibility. */
